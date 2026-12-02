@@ -1,0 +1,62 @@
+export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+
+export type YearMonth = { year: number; month: number }; // month: 1 ~ 12
+
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+export function toDateKey(year: number, month: number, day: number) {
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+export function parseDateKey(key: string) {
+  const [year, month, day] = key.split("-").map(Number);
+  return { year, month, day };
+}
+
+export function weekdayOf(key: string) {
+  const { year, month, day } = parseDateKey(key);
+  return WEEKDAYS[new Date(year, month - 1, day).getDay()];
+}
+
+export function shiftMonth({ year, month }: YearMonth, delta: number): YearMonth {
+  const index = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** 今天的日期 key。會讀取現在時間，只能在瀏覽器端（事件處理或 client-only 的地方）呼叫 */
+export function getTodayKey() {
+  const now = new Date();
+  return toDateKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+/** 日期 key 加減月份；遇到月底會自動夾到該月最後一天（例：8/31 往前 6 個月 → 2/28） */
+export function addMonthsToKey(key: string, delta: number) {
+  const { year, month, day } = parseDateKey(key);
+  const target = shiftMonth({ year, month }, delta);
+  const lastDay = new Date(target.year, target.month, 0).getDate();
+  return toDateKey(target.year, target.month, Math.min(day, lastDay));
+}
+
+/** 日期 key 加減天數 */
+export function addDaysToKey(key: string, delta: number) {
+  const { year, month, day } = parseDateKey(key);
+  const d = new Date(year, month - 1, day + delta);
+  return toDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+
+/** 2026-11-03 → 2026/11/03 */
+export function formatDateKey(key: string) {
+  return key.replaceAll("-", "/");
+}
+
+/** 月曆格子：前面補空白（以星期日為一週開頭），後面補到滿一週 */
+export function monthGrid({ year, month }: YearMonth): (number | null)[] {
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const cells: (number | null)[] = Array(firstWeekday).fill(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
