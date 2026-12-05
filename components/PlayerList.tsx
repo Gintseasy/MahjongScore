@@ -1,4 +1,5 @@
 import type { PlayerScore } from "@/lib/types";
+import { isTopScore } from "@/lib/stats";
 
 export function formatScore(score: number) {
   return score > 0 ? `+${score}` : String(score);
@@ -27,13 +28,12 @@ type Props = {
 /** 依分數由高到低列出玩家，第一名以底色標示 */
 export function PlayerList({ players, size = "sm", showRank = false, onPlayerClick }: Props) {
   const sorted = [...players].sort((a, b) => b.score - a.score);
-  const top = sorted[0]?.score;
   const { text, row, gap } = SIZES[size];
 
   return (
     <ul className={`flex flex-col ${gap} ${text}`}>
       {sorted.map((p, i) => {
-        const isTop = p.score === top && top > 0;
+        const isTop = isTopScore(players, p.score);
         const nameClass = isTop
           ? "font-semibold text-stone-900 dark:text-stone-50"
           : "text-stone-700 dark:text-stone-300";

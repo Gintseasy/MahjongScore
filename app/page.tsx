@@ -1,15 +1,26 @@
-import { ScoreBoard } from "@/components/ScoreBoard";
-import { mockSessions } from "@/lib/mock-data";
-import { parseDateKey } from "@/lib/date";
+import { Suspense } from "react";
+import { Dashboard } from "@/components/Dashboard";
+import { LoginForm } from "@/components/LoginForm";
+import { CodeForm } from "@/components/CodeForm";
+import { getCodeSession, getCurrentUser } from "@/lib/server/auth";
 
 export default function Home() {
-  // 預設顯示最近一筆紀錄所在的月份
-  const latest = mockSessions.reduce((a, b) => (a.date > b.date ? a : b)).date;
-  const { year, month } = parseDateKey(latest);
-
   return (
     <main className="flex-1">
-      <ScoreBoard sessions={mockSessions} initialMonth={{ year, month }} />
+      <Suspense fallback={null}>
+        <Gate />
+      </Suspense>
     </main>
   );
+}
+
+/**
+ * 在伺服器端確認登入狀態：已登入 → 主畫面；
+ * 用邀請碼或重設碼登入 → 註冊或設定新密碼的畫面；其他 → 登入畫面
+ */
+async function Gate() {
+  const user = await getCurrentUser();
+  if (user) return <Dashboard user={user} />;
+  const codeSession = await getCodeSession();
+  return codeSession ? <CodeForm {...codeSession} /> : <LoginForm />;
 }

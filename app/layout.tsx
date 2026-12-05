@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MahjongScore",
-  description: "朋友之間的麻將計分工具",
+  title: "麻將計分板",
+  description: "每一局，都記得清清楚楚",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

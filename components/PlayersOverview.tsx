@@ -1,0 +1,136 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { callApi } from "@/lib/api-client";
+import { formatDateKey, halfYearRange } from "@/lib/date";
+import { getStatsInRange } from "@/lib/stats";
+import type { Session } from "@/lib/types";
+import { BarChart } from "./BarChart";
+import { formatScore } from "./PlayerList";
+
+type Props = {
+  sessions: Session[];
+  names: string[];
+  onChanged: () => Promise<void>;
+};
+
+/** 玩家總覽（管理員）：玩家名單與改名、近半年分數與場次排行 */
+export function PlayersOverview({ sessions, names, onChanged }: Props) {
+  const [range] = useState(halfYearRange);
+  const [editing, setEditing] = useState<string | null>(null);
+
+  const stats = useMemo(
+    () =>
+      names
+        .map((name) => {
+          const { total, played } = getStatsInRange(sessions, name, range.start, range.end);
+          return { name, total, count: played.length };
+        })
+        .filter((s) => s.count > 0),
+    [sessions, names, range],
+  );
+  const sortedNames = useMemo(() => [...names].sort((a, b) => a.localeCompare(b, "zh-Hant")), [names]);
+  const rangeLabel = `${formatDateKey(range.start)} ～ ${formatDateKey(range.end)}`;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900">
+        <h3 className="font-semibold text-stone-900 dark:text-stone-50">目前的玩家（{names.length} 人）</h3>
+        <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {sortedNames.map((name) => (
+            <li
+              key={name}
+              className="flex min-h-12 items-center justify-between gap-2 rounded-lg bg-stone-100 px-3 py-2 dark:bg-stone-800/60"
+            >
+              {editing === name ? (
+                <RenameForm name={name} onSaved={onChanged} onClose={() => setEditing(null)} />
+              ) : (
+                <>
+                  <span className="truncate text-stone-900 dark:text-stone-50">{name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(name)}
+                    aria-label={`修改 ${name} 的名稱`}
+                    className="shrink-0 text-sm text-stone-500 underline underline-offset-4 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                  >
+                    改名
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <BarChart
+          title="近半年分數排行"
+          subtitle={rangeLabel}
+          colorClass="bg-red-600 dark:bg-red-500"
+          negativeColorClass="bg-emerald-700 dark:bg-emerald-600"
+          bars={[...stats]
+            .sort((a, b) => b.total - a.total)
+            .map((s) => ({ name: s.name, value: s.total, label: formatScore(s.total), detail: `${s.count} 場` }))}
+        />
+        <BarChart
+          title="近半年遊玩場次排行"
+          subtitle={rangeLabel}
+          colorClass="bg-[#2a78d6] dark:bg-[#3987e5]"
+          bars={[...stats]
+            .sort((a, b) => b.count - a.count)
+            .map((s) => ({ name: s.name, value: s.count, label: `${s.count} 場`, detail: `累計 ${formatScore(s.total)}` }))}
+        />
+      </div>
+    </div>
+  );
+}
+
+type RenameProps = { name: string; onSaved: () => Promise<void>; onClose: () => void };
+
+function RenameForm({ name, onSaved, onClose }: RenameProps) {
+  const [value, setValue] = useState(name);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (value.trim() === name) return onClose();
+    setPending(true);
+    setError(null);
+    try {
+      await callApi("/api/players", "PUT", { name, newName: value });
+      await onSaved();
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-1">
+      <div className="flex items-center gap-2 text-sm">
+        <input
+          aria-label={`${name} 的新名稱`}
+          autoFocus
+          required
+          maxLength={20}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="min-w-0 flex-1 rounded border border-stone-300 bg-white px-2 py-1 text-stone-900 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
+        />
+        <button type="submit" disabled={pending} className="shrink-0 font-medium text-stone-900 disabled:opacity-40 dark:text-stone-50">
+          儲存
+        </button>
+        <button type="button" onClick={onClose} className="shrink-0 text-stone-500 dark:text-stone-400">
+          取消
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

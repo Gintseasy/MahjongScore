@@ -46,6 +46,18 @@ export function addDaysToKey(key: string, delta: number) {
   return toDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate());
 }
 
+/** 近半年（今天往前推 6 個月，含今天）。會讀取現在時間，只能在瀏覽器端呼叫 */
+export function halfYearRange() {
+  const end = getTodayKey();
+  return { start: addDaysToKey(addMonthsToKey(end, -6), 1), end };
+}
+
+/** 倒數計時顯示：125000 毫秒 → 2:05 */
+export function formatCountdown(ms: number) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
+}
+
 /** 2026-11-03 → 2026/11/03 */
 export function formatDateKey(key: string) {
   return key.replaceAll("-", "/");

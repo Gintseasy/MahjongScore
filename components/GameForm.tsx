@@ -1,0 +1,148 @@
+"use client";
+
+import { useState } from "react";
+import { callApi } from "@/lib/api-client";
+import { getTodayKey } from "@/lib/date";
+import type { Session } from "@/lib/types";
+import { MAX_PLAYERS, MAX_SCORE, MIN_PLAYERS, MIN_SCORE } from "@/lib/validation";
+
+const inputClass =
+  "min-w-0 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100 dark:[color-scheme:dark]";
+
+type Row = { id: number; name: string; score: string };
+
+type Props = {
+  /** 有傳入時為修改（日期不可改），沒有則為新增 */
+  session?: Session;
+  /** 既有玩家名字，輸入時提供建議 */
+  knownNames: string[];
+  onSaved: () => Promise<void>;
+  onCancel: () => void;
+};
+
+/** 新增／修改對局。這裡的檢查只是方便輸入，真正的權限與資料檢查在後端 API */
+export function GameForm({ session, knownNames, onSaved, onCancel }: Props) {
+  const [date, setDate] = useState(() => session?.date ?? getTodayKey());
+  const [rows, setRows] = useState<Row[]>(() =>
+    session
+      ? session.players.map((p, id) => ({ id, name: p.name, score: String(p.score) }))
+      : Array.from({ length: MIN_PLAYERS }, (_, id) => ({ id, name: "", score: "" })),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const update = (id: number, patch: Partial<Row>) =>
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const players = rows.map((r) => ({ name: r.name, score: Number(r.score) }));
+    const total = players.reduce((sum, p) => sum + p.score, 0);
+    if (total !== 0 && !window.confirm(`分數總和為${total}，確定要送出嗎？`)) return;
+
+    setPending(true);
+    setError(null);
+    try {
+      if (session) await callApi(`/api/games/${session.date}`, "PUT", { players });
+      else await callApi("/api/games", "POST", { date, players });
+      await onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      {!session && (
+        <div className="flex items-center gap-2">
+          <input
+            type="date"
+            aria-label="日期"
+            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={`${inputClass} flex-1`}
+          />
+          <button
+            type="button"
+            onClick={() => setDate(getTodayKey())}
+            className="shrink-0 rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+          >
+            今天
+          </button>
+        </div>
+      )}
+      {rows.map((r, i) => (
+        <div key={r.id} className="flex items-center gap-2">
+          <input
+            aria-label={`玩家 ${i + 1} 名字`}
+            placeholder="玩家名字"
+            required
+            maxLength={20}
+            list="known-names"
+            value={r.name}
+            onChange={(e) => update(r.id, { name: e.target.value })}
+            className={`${inputClass} flex-1`}
+          />
+          <input
+            type="number"
+            aria-label={`玩家 ${i + 1} 分數`}
+            placeholder="分數"
+            required
+            min={MIN_SCORE}
+            max={MAX_SCORE}
+            step={1}
+            value={r.score}
+            onChange={(e) => update(r.id, { score: e.target.value })}
+            className={`${inputClass} w-24 tabular-nums`}
+          />
+          <button
+            type="button"
+            aria-label={`移除玩家 ${i + 1}`}
+            disabled={rows.length <= MIN_PLAYERS}
+            onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}
+            className="size-7 shrink-0 rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-900 disabled:invisible dark:hover:bg-stone-800 dark:hover:text-stone-100"
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      <datalist id="known-names">
+        {knownNames.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+      {rows.length < MAX_PLAYERS && (
+        <button
+          type="button"
+          onClick={() => setRows((rs) => [...rs, { id: Math.max(...rs.map((r) => r.id)) + 1, name: "", score: "" }])}
+          className="rounded-lg border border-dashed border-stone-300 py-1.5 text-sm text-stone-500 hover:bg-stone-50 dark:border-stone-600 dark:text-stone-400 dark:hover:bg-stone-800"
+        >
+          ＋ 增加玩家
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg border border-stone-200 px-4 py-1.5 text-sm text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+        >
+          取消
+        </button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-lg bg-stone-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
+        >
+          {pending ? "儲存中…" : "儲存"}
+        </button>
+      </div>
+    </form>
+  );
+}
