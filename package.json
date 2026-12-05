@@ -6,9 +6,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "create-user": "node --env-file=.env.local scripts/create-user.mjs",
+    "seed-games": "node --env-file=.env.local scripts/seed-games.mjs",
+    "import-games": "node --env-file=.env.local scripts/import-games.mjs",
+    "set-role": "node --env-file=.env.local scripts/set-role.mjs",
+    "reset-code": "node --env-file=.env.local scripts/reset-code.mjs"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.19",
+    "mongodb": "^7.9.1",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
