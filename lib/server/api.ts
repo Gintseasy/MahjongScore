@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import type { User } from "@/lib/types";
 import { ValidationError } from "@/lib/validation";
 import { getCurrentUser } from "./auth";
@@ -16,9 +17,12 @@ export class ApiError extends Error {
 export async function handle(request: Request, run: () => Promise<unknown>) {
   try {
     if (request.method !== "GET") assertSameOrigin(request);
-    const result = await run();    if (result instanceof Response) return result;
+    const result = await run();
+    if (result instanceof Response) return result;
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    // Next.js 內部用來控制流程的錯誤（例如建置時 cookies() 中止預先產生）要交還給 Next.js，不能當成伺服器錯誤
+    unstable_rethrow(error);
     if (error instanceof ApiError) return Response.json({ error: error.message }, { status: error.status });
     if (error instanceof ValidationError) return Response.json({ error: error.message }, { status: 400 });
     console.error(error);
