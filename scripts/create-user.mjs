@@ -1,8 +1,9 @@
 // 建立帳號，或重設既有帳號的密碼與權限：
 //   npm run create-user -- <帳號> <admin|member>
+//   npm run create-user:prod -- <帳號> <admin|member>   （正式用資料庫）
 import { createInterface } from "node:readline";
-import { MongoClient } from "mongodb";
 import { hashPassword, isValidPassword, isValidUsername, USERNAME_RULE } from "../lib/server/password.ts";
+import { connectDb } from "./db.mjs";
 
 const [name = "", role] = process.argv.slice(2);
 const username = name.trim().toLowerCase();
@@ -10,6 +11,9 @@ if (!isValidUsername(username) || !["admin", "member"].includes(role)) {
   console.error(`用法：npm run create-user -- <帳號> <admin|member>\n${USERNAME_RULE}`);
   process.exit(1);
 }
+
+// 先顯示資料庫名稱再問密碼，輸入前就能確認是不是要操作的資料庫
+const { client, db } = connectDb();
 
 function askHidden(question) {
   return new Promise((resolve) => {
@@ -34,9 +38,7 @@ if ((await askHidden("再輸入一次密碼：")) !== password) {
   process.exit(1);
 }
 
-const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
 try {
-  const db = client.db("mahjongscore");
   await db.collection("users").createIndex({ username: 1 }, { unique: true });
   const passwordHash = await hashPassword(password);
   const now = new Date();

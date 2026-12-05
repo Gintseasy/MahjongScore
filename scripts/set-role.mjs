@@ -1,7 +1,7 @@
 // 修改帳號權限（不會動到密碼）：
 //   npm run set-role -- <帳號> <admin|member>
 // 用途：朋友先用邀請碼註冊成會員，再用這個指令升級成管理員，這樣你不會知道他的密碼
-import { MongoClient } from "mongodb";
+import { connectDb } from "./db.mjs";
 
 const [name = "", role] = process.argv.slice(2);
 const username = name.trim().toLowerCase();
@@ -10,9 +10,9 @@ if (!username || !["admin", "member"].includes(role)) {
   process.exit(1);
 }
 
-const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
+const { client, db } = connectDb();
 try {
-  const users = client.db("mahjongscore").collection("users");
+  const users = db.collection("users");
   const user = await users.findOne({ username }, { projection: { role: 1 } });
   if (!user) {
     console.error(`找不到帳號 ${username}`);

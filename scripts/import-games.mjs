@@ -3,9 +3,9 @@
 // 先檢查整份檔案，有任何錯誤就整份不匯入；資料庫已經有對局時，會詢問如何處理重複的日期
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { MongoClient } from "mongodb";
 import { BACKUP_HEADER, normalizeDate, parseCsv, parseScore, unescapeName } from "../lib/backup-csv.ts";
 import { validateDate, validatePlayers, ValidationError } from "../lib/validation.ts";
+import { connectDb } from "./db.mjs";
 
 const MAX_ERRORS_SHOWN = 20;
 
@@ -116,9 +116,9 @@ async function askChoice() {
 const replaceAll = (games) =>
   games.bulkWrite(docs.map((d) => ({ replaceOne: { filter: { _id: d._id }, replacement: { players: d.players }, upsert: true } })));
 
-const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
+const { client, db } = connectDb();
 try {
-  const games = client.db("mahjongscore").collection("games");
+  const games = db.collection("games");
   const existing = new Set((await games.find({}, { projection: { _id: 1 } }).toArray()).map((d) => d._id));
 
   if (existing.size === 0) {

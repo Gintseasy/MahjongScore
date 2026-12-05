@@ -1,8 +1,8 @@
 // 替任何帳號（包括管理員）產生密碼重設碼：
 //   npm run reset-code -- <帳號>
 // 網頁上只能替一般會員產生重設碼；管理員忘記密碼時用這個指令，你不會知道對方設定的新密碼
-import { MongoClient } from "mongodb";
 import { CODE_TTL_MS, randomDigits } from "../lib/one-time-code.ts";
+import { connectDb } from "./db.mjs";
 
 const username = (process.argv[2] ?? "").trim().toLowerCase();
 if (!username) {
@@ -10,9 +10,8 @@ if (!username) {
   process.exit(1);
 }
 
-const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
+const { client, db } = connectDb();
 try {
-  const db = client.db("mahjongscore");
   const user = await db.collection("users").findOne({ username }, { projection: { role: 1 } });
   if (!user) {
     console.error(`找不到帳號 ${username}`);

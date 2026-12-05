@@ -2,7 +2,6 @@ import "server-only";
 import { MongoClient, type Db } from "mongodb";
 import type { PlayerScore, Role } from "@/lib/types";
 
-const DB_NAME = "mahjongscore";
 
 type UserDoc = {
   username: string;
@@ -41,6 +40,10 @@ const globalForDb = globalThis as unknown as { mahjongDb?: Promise<Db> };
 async function connect() {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("缺少環境變數 MONGODB_URI");
+  // 開發用與正式用分開：.env.local 設 mahjongscore_dev，Vercel 設 mahjongscore_prod。
+  // 刻意不給預設值，忘記設定時直接報錯，避免不小心寫進錯的資料庫
+  const DB_NAME = process.env.MONGODB_DB;
+  if (!DB_NAME) throw new Error("缺少環境變數 MONGODB_DB（資料庫名稱）");
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
   await client.connect();
   const db = client.db(DB_NAME);

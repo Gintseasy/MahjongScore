@@ -11,7 +11,11 @@
     "seed-games": "node --env-file=.env.local scripts/seed-games.mjs",
     "import-games": "node --env-file=.env.local scripts/import-games.mjs",
     "set-role": "node --env-file=.env.local scripts/set-role.mjs",
-    "reset-code": "node --env-file=.env.local scripts/reset-code.mjs"
+    "reset-code": "node --env-file=.env.local scripts/reset-code.mjs",
+    "create-user:prod": "node --env-file=.env.prod scripts/create-user.mjs",
+    "import-games:prod": "node --env-file=.env.prod scripts/import-games.mjs",
+    "set-role:prod": "node --env-file=.env.prod scripts/set-role.mjs",
+    "reset-code:prod": "node --env-file=.env.prod scripts/reset-code.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
