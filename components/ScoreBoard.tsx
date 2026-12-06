@@ -20,8 +20,8 @@ type ViewMode = "calendar" | "compact" | "players";
 const VIEWS: [ViewMode, string][] = [
   ["calendar", "月曆"],
   ["compact", "只看有資料的日期"],
+  ["players", "玩家總覽"],
 ];
-const ADMIN_VIEWS: [ViewMode, string][] = [...VIEWS, ["players", "玩家總覽"]];
 
 type Props = {
   sessions: Session[];
@@ -95,7 +95,7 @@ export function ScoreBoard({ sessions, initialMonth, user, onChanged }: Props) {
         </div>
 
         <div className="flex rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-sm dark:border-stone-800 dark:bg-stone-900">
-          {(isAdmin ? ADMIN_VIEWS : VIEWS).map(([mode, label]) => (
+          {VIEWS.map(([mode, label]) => (
             <button
               key={mode}
               type="button"
@@ -167,7 +167,7 @@ export function ScoreBoard({ sessions, initialMonth, user, onChanged }: Props) {
           onSelectDate={setSelectedDate}
         />
       ) : view === "players" ? (
-        <PlayersOverview sessions={sessions} names={knownNames} onChanged={onChanged} />
+        <PlayersOverview sessions={sessions} names={knownNames} isAdmin={isAdmin} onChanged={onChanged} />
       ) : (
         <CompactView sessions={monthSessions} todayKey={todayKey} onSelectDate={setSelectedDate} />
       )}

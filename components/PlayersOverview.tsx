@@ -12,6 +12,8 @@ import { formatScore } from "./PlayerList";
 type Props = {
   sessions: Session[];
   names: string[];
+  /** 只決定是否顯示改名／復原按鈕，實際權限由後端 API 檢查 */
+  isAdmin: boolean;
   onChanged: () => Promise<void>;
 };
 
@@ -20,8 +22,8 @@ const PERIODS = [
   { key: "last", label: "去年度", getRange: lastYearRange },
 ] as const;
 
-/** 玩家總覽（管理員）：玩家名單與改名、今年度／去年度分數與場次排行 */
-export function PlayersOverview({ sessions, names, onChanged }: Props) {
+/** 玩家總覽：玩家名單、今年度／去年度分數與場次排行；管理員另外可以改名 */
+export function PlayersOverview({ sessions, names, isAdmin, onChanged }: Props) {
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>(PERIODS[0]);
   const range = useMemo(() => period.getRange(), [period]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -91,30 +93,32 @@ export function PlayersOverview({ sessions, names, onChanged }: Props) {
                       </span>
                     )}
                   </span>
-                  <span className="flex shrink-0 gap-3 text-sm">
-                    {history[name] && (
+                  {isAdmin && (
+                    <span className="flex shrink-0 gap-3 text-sm">
+                      {history[name] && (
+                        <button
+                          type="button"
+                          disabled={undoing !== null}
+                          onClick={() => handleUndo(name)}
+                          aria-label={`把 ${name} 復原為 ${history[name]}`}
+                          className="text-amber-700 underline underline-offset-4 hover:text-amber-900 disabled:opacity-40 dark:text-amber-400 dark:hover:text-amber-200"
+                        >
+                          {undoing === name ? "復原中…" : "復原"}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        disabled={undoing !== null}
-                        onClick={() => handleUndo(name)}
-                        aria-label={`把 ${name} 復原為 ${history[name]}`}
-                        className="text-amber-700 underline underline-offset-4 hover:text-amber-900 disabled:opacity-40 dark:text-amber-400 dark:hover:text-amber-200"
+                        onClick={() => {
+                          setUndoError(null);
+                          setEditing(name);
+                        }}
+                        aria-label={`修改 ${name} 的名稱`}
+                        className="text-stone-500 underline underline-offset-4 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
                       >
-                        {undoing === name ? "復原中…" : "復原"}
+                        改名
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUndoError(null);
-                        setEditing(name);
-                      }}
-                      aria-label={`修改 ${name} 的名稱`}
-                      className="text-stone-500 underline underline-offset-4 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
-                    >
-                      改名
-                    </button>
-                  </span>
+                    </span>
+                  )}
                 </>
               )}
             </li>
