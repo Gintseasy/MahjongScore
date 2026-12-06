@@ -1,36 +1,116 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 麻將計分板
 
-## Getting Started
+> 每一局，都記得清清楚楚
 
-First, run the development server:
+朋友之間的麻將計分網站：記錄每天的對局分數，查看玩家統計，只有受邀的朋友才能註冊使用。
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 功能
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **對局紀錄**：月曆檢視、依日期列出、玩家總覽與統計（每場 4 ~ 8 人，分數 -2000 ~ 6000）
+- **權限分級**：管理員（admin）可新增、修改、刪除對局；一般會員（member）只能查看
+- **邀請制註冊**：管理員產生一次性邀請碼，朋友用它登入後自行設定帳號密碼
+- **帳號管理**：查看帳號、替會員產生密碼重設碼、刪除會員；所有人都能修改自己的密碼
+- **資料備份**：網頁匯出 CSV 備份（不含帳號），可用 Excel 開啟，並能用指令還原
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+技術：Next.js 16、React 19、MongoDB Atlas、部署在 Vercel。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 環境設定
 
-## Learn More
+開發用與正式用的資料是分開的，各自放在不同的資料庫：
 
-To learn more about Next.js, take a look at the following resources:
+| | 開發用 | 正式用 |
+|---|---|---|
+| 資料庫 | `mahjongscore_dev` | `mahjongscore_prod` |
+| 設定檔 | `.env.local` | `.env.prod`（只給 `:prod` 指令使用） |
+| 使用者 | `npm run dev`、`npm run xxx` 指令 | Vercel 上的網站、`npm run xxx:prod` 指令 |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+設定檔的格式請參考 [`.env.example`](.env.example)：複製一份，改名成 `.env.local` 或 `.env.prod`，再填入實際的值。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `MONGODB_URI`：MongoDB Atlas 的連線字串
+- `MONGODB_DB`：資料庫名稱（沒有預設值，忘記設定會直接報錯，避免寫進錯的資料庫）
+- `JWT_SECRET`：登入憑證的簽章金鑰，至少 32 個字，開發與正式要用不同的值
 
-## Deploy on Vercel
+`.env.local` 與 `.env.prod` 都列在 `.gitignore`，**不會上傳到 GitHub**。Vercel 上的環境變數請到專案的 Settings → Environment Variables 設定。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 指令
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> **Windows PowerShell**：如果出現「因為這個系統上已停用指令碼執行」的錯誤，把指令開頭的 `npm` 改成 `npm.cmd` 即可。
+
+每個資料庫指令執行時都會先顯示「（資料庫：xxx）」，請確認是要操作的資料庫再繼續。
+
+### 上線版（正式資料庫）
+
+操作的是朋友們真正在用的資料，請小心使用。
+
+| 指令 | 用途 |
+|---|---|
+| `npm run create-user:prod -- <帳號> admin` | 建立管理員帳號；自己忘記密碼時也用它直接重設 |
+| `npm run set-role:prod -- <帳號> admin` | 把已註冊的會員升級成管理員（不會動到密碼） |
+| `npm run set-role:prod -- <帳號> member` | 把管理員改回一般會員 |
+| `npm run reset-code:prod -- <帳號>` | 替任何帳號產生密碼重設碼，主要用在其他管理員忘記密碼時 |
+| `npm run import-games:prod -- "<備份檔路徑>"` | 從 CSV 備份還原對局資料 |
+
+刻意**沒有** `seed-games:prod`：假資料不能匯入正式資料庫。
+
+### 開發版（開發資料庫）
+
+| 指令 | 用途 |
+|---|---|
+| `npm run dev` | 啟動開發伺服器（<http://localhost:3000>），修改程式碼會自動更新 |
+| `npm run seed-games` | 開發資料庫沒有對局時，匯入假資料（只能用在名稱以 `_dev` 結尾的資料庫） |
+| `npm run create-user -- <帳號> <admin\|member>` | 建立測試帳號，或重設密碼 |
+| `npm run set-role -- <帳號> <admin\|member>` | 修改權限 |
+| `npm run reset-code -- <帳號>` | 產生密碼重設碼 |
+| `npm run import-games -- "<備份檔路徑>"` | 匯入 CSV 備份（可以先在這裡試匯入，確認檔案沒問題再還原到正式版） |
+| `npm run build` | 用正式版的方式建置一次，確認沒有錯誤（Vercel 部署時也會執行） |
+| `npm run lint` | 檢查程式碼寫法 |
+
+帳號規則：3 ~ 30 個英數字、底線或減號，至少要有一個英文字母（純 4 位數字保留給邀請碼與重設碼）。
+
+## 常見操作
+
+### 邀請朋友加入
+
+1. 管理員登入網站，按「**邀請碼**」→「產生新的邀請碼」
+2. 把 4 位數的帳號和密碼告訴朋友（10 分鐘內有效，只能使用一次）
+3. 朋友在登入畫面輸入，進入註冊畫面後自行設定帳號密碼，成為一般會員
+
+### 新增另一位管理員
+
+管理員只能用指令產生，網站上沒有任何建立或升級管理員的功能，避免管理員帳號被盜時被拿來製造更多管理員。
+
+1. 先請對方用邀請碼註冊成一般會員
+2. 執行 `npm run set-role:prod -- <對方的帳號> admin`
+3. 對方重新整理網頁即生效。整個過程中你不會知道對方的密碼
+
+### 忘記密碼
+
+| 誰忘記 | 怎麼處理 |
+|---|---|
+| 一般會員 | 管理員到「**帳號管理**」按「產生重設碼」，把代碼告訴對方，對方在登入畫面輸入後自行設定新密碼 |
+| 其他管理員 | 執行 `npm run reset-code:prod -- <帳號>`，把代碼告訴對方 |
+| 自己（管理員） | 執行 `npm run create-user:prod -- <自己的帳號> admin`，直接設定新密碼 |
+
+忘記帳號時，管理員可以在「帳號管理」查看所有帳號名稱。
+
+重設或修改密碼後，這個帳號在其他裝置上的登入會全部失效。
+
+### 備份與還原
+
+- **備份**：管理員登入正式網站，按「**匯出備份**」下載 CSV。建議定期備份，並保留多個日期的檔案
+- **還原**：執行 `npm run import-games:prod -- "<備份檔路徑>"`。整份檔案檢查通過才會匯入，有錯誤會標出列號。資料庫已有資料時，可以選擇：只留匯入的資料、取代重複的日期、跳過重複的日期，或取消
+
+## 部署
+
+推送到 GitHub 的 `main` 分支後，Vercel 會**自動部署到正式網站**。推送前請先：
+
+1. 用 `npm run dev` 在開發版測試過
+2. 執行 `npm run build` 確認建置沒有錯誤
+
+### 從頭重建（例如網站遭到攻擊後）
+
+1. 在 Atlas 準備好資料庫，Vercel 設定好 `MONGODB_URI`、`MONGODB_DB`、`JWT_SECRET`（`JWT_SECRET` 建議換一組新的）
+2. 更新本機的 `.env.prod`
+3. 建立管理員：`npm run create-user:prod -- <帳號> admin`
+4. 還原資料：`npm run import-games:prod -- "<最近的備份檔>"`
+5. 帳號不在備份裡，其他人請用邀請碼重新註冊
