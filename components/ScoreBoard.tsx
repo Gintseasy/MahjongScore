@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { callApi } from "@/lib/api-client";
 import type { Session, User } from "@/lib/types";
 import { getTodayKey, parseDateKey, shiftMonth, type YearMonth } from "@/lib/date";
+import { clearRenameHistory } from "@/lib/rename-history";
 import { AddGameDialog } from "./AddGameDialog";
 import { CalendarView } from "./CalendarView";
 import { CompactView } from "./CompactView";
@@ -73,7 +74,12 @@ export function ScoreBoard({ sessions, initialMonth, user, onChanged }: Props) {
             {user.username}（{isAdmin ? "管理員" : "會員"}）
             <button
               type="button"
-              onClick={() => callApi("/api/auth/logout", "POST").finally(() => window.location.reload())}
+              onClick={() =>
+                callApi("/api/auth/logout", "POST").finally(() => {
+                  clearRenameHistory();
+                  window.location.reload();
+                })
+              }
               className="ml-2 underline underline-offset-4 hover:text-stone-900 dark:hover:text-stone-100"
             >
               登出

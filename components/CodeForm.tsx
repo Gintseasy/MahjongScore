@@ -3,13 +3,18 @@
 import { useEffect, useState } from "react";
 import { callApi } from "@/lib/api-client";
 import { formatCountdown } from "@/lib/date";
+import { clearRenameHistory } from "@/lib/rename-history";
 
 const inputClass =
   "rounded-lg border border-stone-300 bg-white px-3 py-2 text-stone-900 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100";
 const hintClass = "text-xs text-stone-400 dark:text-stone-500";
 const labelClass = "flex flex-col gap-1 text-sm text-stone-600 dark:text-stone-300";
 
-const backToLogin = () => callApi("/api/auth/logout", "POST").finally(() => window.location.reload());
+const backToLogin = () =>
+  callApi("/api/auth/logout", "POST").finally(() => {
+    clearRenameHistory();
+    window.location.reload();
+  });
 
 type Props = {
   /** register：用邀請碼註冊新帳號；reset：用重設碼設定新密碼 */
@@ -45,6 +50,7 @@ export function CodeForm({ purpose, username, remainingMs }: Props) {
       if (isRegister)
         await callApi("/api/auth/register", "POST", { username: form.get("username"), password: form.get("password") });
       else await callApi("/api/auth/reset-password", "POST", { password: form.get("password") });
+      clearRenameHistory();
       window.location.reload();
     } catch (err) {
       setError((err as Error).message);

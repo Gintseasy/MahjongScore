@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { callApi } from "@/lib/api-client";
 import { formatDateKey, lastYearRange, thisYearRange } from "@/lib/date";
+import { recordRename, useRenameHistory } from "@/lib/rename-history";
 import { getStatsInRange } from "@/lib/stats";
 import type { Session } from "@/lib/types";
 import { BarChart } from "./BarChart";
@@ -24,6 +25,36 @@ export function PlayersOverview({ sessions, names, onChanged }: Props) {
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>(PERIODS[0]);
   const range = useMemo(() => period.getRange(), [period]);
   const [editing, setEditing] = useState<string | null>(null);
+  const history = useRenameHistory();
+  const [undoError, setUndoError] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState<string | null>(null);
+
+  /** 把玩家改回這次登入時的原本名字；原本的名字被別人用了就不改，並說明是誰擋住 */
+  async function handleUndo(name: string) {
+    const original = history[name];
+    if (!original) return;
+    setUndoError(null);
+    if (names.includes(original)) {
+      const blockerOriginal = history[original];
+      setUndoError(
+        blockerOriginal
+          ? `無法復原：「${original}」目前是另一位玩家（原本叫${blockerOriginal}）在使用，請先把那位玩家改名或復原。`
+          : `無法復原：「${original}」目前是另一位玩家在使用，請先把那位玩家改名。`,
+      );
+      return;
+    }
+    if (!window.confirm(`確定將玩家名字（${name}）復原為（${original}）嗎？`)) return;
+    setUndoing(name);
+    try {
+      await callApi("/api/players", "PUT", { name, newName: original });
+      recordRename(name, original);
+      await onChanged();
+    } catch (err) {
+      setUndoError((err as Error).message);
+    } finally {
+      setUndoing(null);
+    }
+  }
 
   const stats = useMemo(
     () =>
@@ -52,20 +83,48 @@ export function PlayersOverview({ sessions, names, onChanged }: Props) {
                 <RenameForm name={name} onSaved={onChanged} onClose={() => setEditing(null)} />
               ) : (
                 <>
-                  <span className="truncate text-stone-900 dark:text-stone-50">{name}</span>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(name)}
-                    aria-label={`修改 ${name} 的名稱`}
-                    className="shrink-0 text-sm text-stone-500 underline underline-offset-4 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
-                  >
-                    改名
-                  </button>
+                  <span className="min-w-0">
+                    <span className="block truncate text-stone-900 dark:text-stone-50">{name}</span>
+                    {history[name] && (
+                      <span className="block truncate text-xs text-stone-500 dark:text-stone-400">
+                        原本：{history[name]}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex shrink-0 gap-3 text-sm">
+                    {history[name] && (
+                      <button
+                        type="button"
+                        disabled={undoing !== null}
+                        onClick={() => handleUndo(name)}
+                        aria-label={`把 ${name} 復原為 ${history[name]}`}
+                        className="text-amber-700 underline underline-offset-4 hover:text-amber-900 disabled:opacity-40 dark:text-amber-400 dark:hover:text-amber-200"
+                      >
+                        {undoing === name ? "復原中…" : "復原"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUndoError(null);
+                        setEditing(name);
+                      }}
+                      aria-label={`修改 ${name} 的名稱`}
+                      className="text-stone-500 underline underline-offset-4 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                    >
+                      改名
+                    </button>
+                  </span>
                 </>
               )}
             </li>
           ))}
         </ul>
+        {undoError && (
+          <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
+            {undoError}
+          </p>
+        )}
       </section>
 
       <div role="group" aria-label="統計年度" className="flex gap-1 self-start rounded-lg bg-stone-200/70 p-1 dark:bg-stone-800">
@@ -118,11 +177,14 @@ function RenameForm({ name, onSaved, onClose }: RenameProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (value.trim() === name) return onClose();
+    const newName = value.trim();
+    if (newName === name) return onClose();
+    if (!window.confirm(`確定將玩家名字（${name}）更改為（${newName}）嗎？`)) return;
     setPending(true);
     setError(null);
     try {
-      await callApi("/api/players", "PUT", { name, newName: value });
+      await callApi("/api/players", "PUT", { name, newName });
+      recordRename(name, newName);
       await onSaved();
       onClose();
     } catch (err) {

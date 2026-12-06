@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { callApi } from "@/lib/api-client";
+import { clearRenameHistory } from "@/lib/rename-history";
 
 const inputClass =
   "rounded-lg border border-stone-300 bg-white px-3 py-2 text-stone-900 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100";
@@ -17,6 +18,7 @@ export function LoginForm() {
     setError(null);
     try {
       await callApi("/api/auth/login", "POST", { username: form.get("username"), password: form.get("password") });
+      clearRenameHistory();
       window.location.reload();
     } catch (err) {
       setError((err as Error).message);
