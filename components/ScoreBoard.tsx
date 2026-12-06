@@ -51,6 +51,12 @@ export function ScoreBoard({ sessions, initialMonth, user, onChanged }: Props) {
 
   const sessionsByDate = useMemo(() => new Map(sessions.map((s) => [s.date, s])), [sessions]);
   const knownNames = useMemo(() => [...new Set(sessions.flatMap((s) => s.players.map((p) => p.name)))], [sessions]);
+  // 輸入名字用的快速按鈕：常出現的玩家排前面（另外算一份，不影響玩家總覽的順序）
+  const frequentNames = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of sessions) for (const p of s.players) counts.set(p.name, (counts.get(p.name) ?? 0) + 1);
+    return [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)! || a.localeCompare(b, "zh-Hant"));
+  }, [sessions]);
   const selectedSession = selectedDate ? sessionsByDate.get(selectedDate) : undefined;
 
   const monthSessions = useMemo(
@@ -174,13 +180,13 @@ export function ScoreBoard({ sessions, initialMonth, user, onChanged }: Props) {
           todayKey={todayKey}
           onSelectDate={setSelectedDate}
           isAdmin={isAdmin}
-          knownNames={knownNames}
+          knownNames={frequentNames}
           onChanged={onChanged}
           onClose={() => setSelectedDate(null)}
         />
       )}
 
-      {adding && <AddGameDialog knownNames={knownNames} onSaved={onChanged} onClose={() => setAdding(false)} />}
+      {adding && <AddGameDialog knownNames={frequentNames} onSaved={onChanged} onClose={() => setAdding(false)} />}
     </div>
   );
 }

@@ -14,7 +14,7 @@ type Row = { id: number; name: string; score: string };
 type Props = {
   /** 有傳入時為修改（日期不可改），沒有則為新增 */
   session?: Session;
-  /** 既有玩家名字，輸入時提供建議 */
+  /** 既有玩家名字（常出現的排前面），用於快速按鈕與輸入建議 */
   knownNames: string[];
   onSaved: () => Promise<void>;
   onCancel: () => void;
@@ -30,9 +30,23 @@ export function GameForm({ session, knownNames, onSaved, onCancel }: Props) {
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  /** 最後點過的名字欄位；按名字按鈕時優先填這一格 */
+  const [activeRowId, setActiveRowId] = useState<number | null>(null);
 
   const update = (id: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+
+  const usedNames = new Set(rows.map((r) => r.name.trim()).filter(Boolean));
+
+  /** 名字按鈕：填進最後點過的空白欄位，否則填第一個空白欄位；沒有空格時取代最後點過的欄位 */
+  function pickName(name: string) {
+    const active = rows.find((r) => r.id === activeRowId);
+    const target =
+      active && active.name.trim() === "" ? active : (rows.find((r) => r.name.trim() === "") ?? active);
+    if (!target) return;
+    update(target.id, { name });
+    setActiveRowId(null);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,6 +100,7 @@ export function GameForm({ session, knownNames, onSaved, onCancel }: Props) {
             maxLength={20}
             list="known-names"
             value={r.name}
+            onFocus={() => setActiveRowId(r.id)}
             onChange={(e) => update(r.id, { name: e.target.value })}
             className={`${inputClass} flex-1`}
           />
@@ -136,6 +151,25 @@ export function GameForm({ session, knownNames, onSaved, onCancel }: Props) {
           <option key={n} value={n} />
         ))}
       </datalist>
+      {/* 手機版 Chrome 按 datalist 的三角形不會展開選單，所以另外提供點一下就填入的名字按鈕 */}
+      {knownNames.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="快速選擇玩家">
+          {knownNames.map((n) => {
+            const used = usedNames.has(n);
+            return (
+              <button
+                key={n}
+                type="button"
+                disabled={used}
+                onClick={() => pickName(n)}
+                className="rounded-full border border-stone-300 px-2.5 py-1 text-sm text-stone-700 hover:bg-stone-100 disabled:border-transparent disabled:bg-stone-100 disabled:text-stone-400 dark:border-stone-600 dark:text-stone-200 dark:hover:bg-stone-800 dark:disabled:bg-stone-800 dark:disabled:text-stone-500"
+              >
+                {n}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {rows.length < MAX_PLAYERS && (
         <button
           type="button"
