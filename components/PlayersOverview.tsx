@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { callApi } from "@/lib/api-client";
-import { formatDateKey, halfYearRange } from "@/lib/date";
+import { formatDateKey, lastYearRange, thisYearRange } from "@/lib/date";
 import { getStatsInRange } from "@/lib/stats";
 import type { Session } from "@/lib/types";
 import { BarChart } from "./BarChart";
@@ -14,9 +14,15 @@ type Props = {
   onChanged: () => Promise<void>;
 };
 
-/** 玩家總覽（管理員）：玩家名單與改名、近半年分數與場次排行 */
+const PERIODS = [
+  { key: "this", label: "今年度", getRange: thisYearRange },
+  { key: "last", label: "去年度", getRange: lastYearRange },
+] as const;
+
+/** 玩家總覽（管理員）：玩家名單與改名、今年度／去年度分數與場次排行 */
 export function PlayersOverview({ sessions, names, onChanged }: Props) {
-  const [range] = useState(halfYearRange);
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>(PERIODS[0]);
+  const range = useMemo(() => period.getRange(), [period]);
   const [editing, setEditing] = useState<string | null>(null);
 
   const stats = useMemo(
@@ -62,9 +68,27 @@ export function PlayersOverview({ sessions, names, onChanged }: Props) {
         </ul>
       </section>
 
+      <div role="group" aria-label="統計年度" className="flex gap-1 self-start rounded-lg bg-stone-200/70 p-1 dark:bg-stone-800">
+        {PERIODS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            aria-pressed={period.key === p.key}
+            onClick={() => setPeriod(p)}
+            className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+              period.key === p.key
+                ? "bg-white text-stone-900 shadow-sm dark:bg-stone-600 dark:text-stone-50"
+                : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <BarChart
-          title="近半年分數排行"
+          title={`${period.label}分數排行`}
           subtitle={rangeLabel}
           colorClass="bg-red-600 dark:bg-red-500"
           negativeColorClass="bg-emerald-700 dark:bg-emerald-600"
@@ -73,7 +97,7 @@ export function PlayersOverview({ sessions, names, onChanged }: Props) {
             .map((s) => ({ name: s.name, value: s.total, label: formatScore(s.total), detail: `${s.count} 場` }))}
         />
         <BarChart
-          title="近半年遊玩場次排行"
+          title={`${period.label}遊玩場次排行`}
           subtitle={rangeLabel}
           colorClass="bg-[#2a78d6] dark:bg-[#3987e5]"
           bars={[...stats]

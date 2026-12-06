@@ -46,10 +46,16 @@ export function addDaysToKey(key: string, delta: number) {
   return toDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate());
 }
 
-/** 近半年（今天往前推 6 個月，含今天）。會讀取現在時間，只能在瀏覽器端呼叫 */
-export function halfYearRange() {
+/** 今年度（今年 1/1 ～ 今天）。會讀取現在時間，只能在瀏覽器端呼叫 */
+export function thisYearRange() {
   const end = getTodayKey();
-  return { start: addDaysToKey(addMonthsToKey(end, -6), 1), end };
+  return { start: toDateKey(parseDateKey(end).year, 1, 1), end };
+}
+
+/** 去年度（去年 1/1 ～ 12/31）。會讀取現在時間，只能在瀏覽器端呼叫 */
+export function lastYearRange() {
+  const year = new Date().getFullYear() - 1;
+  return { start: toDateKey(year, 1, 1), end: toDateKey(year, 12, 31) };
 }
 
 /** 倒數計時顯示：125000 毫秒 → 2:05 */

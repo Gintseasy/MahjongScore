@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Session } from "@/lib/types";
-import { formatDateKey, halfYearRange } from "@/lib/date";
+import { formatDateKey, thisYearRange } from "@/lib/date";
 import { getPlayPeriod, getStatsInRange } from "@/lib/stats";
 import { formatScore, scoreColor } from "./PlayerList";
 
@@ -16,7 +16,7 @@ type Props = {
 };
 
 export function PlayerStats({ name, sessions, onShowSessions }: Props) {
-  const [draft, setDraft] = useState<Range>(halfYearRange);
+  const [draft, setDraft] = useState<Range>(thisYearRange);
   const [applied, setApplied] = useState<Range>(draft);
 
   const period = useMemo(() => getPlayPeriod(sessions, name), [sessions, name]);
