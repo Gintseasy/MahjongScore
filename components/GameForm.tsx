@@ -37,6 +37,10 @@ export function GameForm({ session, knownNames, onSaved, onCancel }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const players = rows.map((r) => ({ name: r.name, score: Number(r.score) }));
+    if (players.some((p) => !Number.isInteger(p.score) || p.score < MIN_SCORE || p.score > MAX_SCORE)) {
+      setError(`分數必須是 ${MIN_SCORE} 到 ${MAX_SCORE} 的整數`);
+      return;
+    }
     const total = players.reduce((sum, p) => sum + p.score, 0);
     if (total !== 0 && !window.confirm(`分數總和為${total}，確定要送出嗎？`)) return;
 
@@ -85,17 +89,36 @@ export function GameForm({ session, knownNames, onSaved, onCancel }: Props) {
             onChange={(e) => update(r.id, { name: e.target.value })}
             className={`${inputClass} flex-1`}
           />
+          {/* 部分手機的數字鍵盤沒有負號，所以提供 ± 按鈕切換正負 */}
+          <button
+            type="button"
+            aria-label={`切換玩家 ${i + 1} 分數正負`}
+            onClick={() =>
+              update(r.id, { score: r.score.startsWith("-") ? r.score.slice(1) : `-${r.score}` })
+            }
+            className={`size-8 shrink-0 rounded-lg border text-sm font-medium ${
+              r.score.startsWith("-")
+                ? "border-red-300 bg-red-50 text-red-600 dark:border-red-700 dark:bg-red-950 dark:text-red-400"
+                : "border-stone-300 text-stone-600 hover:bg-stone-100 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
+            }`}
+          >
+            ±
+          </button>
           <input
-            type="number"
+            type="text"
+            inputMode="numeric"
+            pattern="-?[0-9]+"
+            title={`請輸入 ${MIN_SCORE} 到 ${MAX_SCORE} 的整數`}
             aria-label={`玩家 ${i + 1} 分數`}
             placeholder="分數"
             required
-            min={MIN_SCORE}
-            max={MAX_SCORE}
-            step={1}
             value={r.score}
-            onChange={(e) => update(r.id, { score: e.target.value })}
-            className={`${inputClass} w-24 tabular-nums`}
+            onChange={(e) => {
+              // 全形或其他減號統一成 "-"，只接受「可有負號的整數」
+              const v = e.target.value.replace(/[－−–—]/g, "-");
+              if (/^-?\d*$/.test(v)) update(r.id, { score: v });
+            }}
+            className={`${inputClass} w-20 tabular-nums`}
           />
           <button
             type="button"
